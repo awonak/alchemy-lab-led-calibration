@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Alchemy Lab — LED Color Calibrator</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-dock="left">
+  <div class="app-shell" id="appShell">
+
+    <!-- ── Edge-Flush Reference Swatch Stage ──────────────────────────── -->
+    <aside class="swatch-stage" id="swatchStage" aria-label="Target reference color swatch">
+      <div class="swatch-dim-band" id="swatchDimBand" hidden title="Simulated dim-test reference"></div>
+
+      <div class="swatch-hud" id="swatchHud">
+        <div class="swatch-hud-meta">
+          <span class="swatch-hud-index" id="hudIndex">1 / 8</span>
+          <span class="swatch-hud-name" id="hudName">White</span>
+          <code class="swatch-hud-hex" id="hudTargetHex">#FFFFFF</code>
+        </div>
+        <div class="swatch-hud-sub">
+          <span>LED</span>
+          <code id="hudLedHex">#FFFFFF</code>
+          <span class="hud-sep">·</span>
+          <span id="hudBrightness">30%</span>
+        </div>
+      </div>
+
+      <!-- Compact floating controls shown in Lights-Out focus mode -->
+      <div class="focus-floating-bar" id="focusBar" aria-label="Lights-out quick controls">
+        <button type="button" class="btn-ghost btn-sm" id="focusPrevBtn" title="Previous swatch ([)">← Prev</button>
+        <span class="focus-readout">
+          <strong id="focusName">White</strong>
+          <code id="focusLedCpp">{0xFF, 0xFF, 0xFF}</code>
+        </span>
+        <button type="button" class="btn-ghost btn-sm" id="focusNextBtn" title="Next swatch (])">Next →</button>
+        <button type="button" class="btn-primary btn-sm" id="focusExitBtn" title="Exit Lights-Out (F)">Exit Focus</button>
+      </div>
+    </aside>
+
+    <!-- ── Calibration Workbench ──────────────────────────────────────── -->
+    <main class="workbench" id="workbench">
+
+      <!-- Top Toolbar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot" id="brandDot" aria-hidden="true"></span>
+          <div>
+            <h1>Alchemy Lab LED Calibrator</h1>
+            <p class="subtitle">HostLink palette &amp; panel shine-through calibration</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="conn-pill" id="connPill" data-state="offline" role="status" aria-live="polite">
+            <span class="conn-led" aria-hidden="true"></span>
+            <span id="connLabel">Offline (Demo)</span>
+          </div>
+
+          <button type="button" class="btn-primary" id="connectBtn">Connect Module</button>
+          <button type="button" class="btn-ghost" id="lightsOutBtn" title="Dim surrounding UI (F)">Lights-Out</button>
+          <button type="button" class="btn-ghost" id="whitePointBtn" title="Calibrate white-point & gamma">White-Point</button>
+          <button type="button" class="btn-ghost" id="importBtn">Import</button>
+          <button type="button" class="btn-accent" id="exportBtn">Export palette.h</button>
+        </div>
+      </header>
+
+      <!-- WebSerial notice (shown only if browser lacks WebSerial) -->
+      <div class="notice-banner" id="serialNotice" hidden>
+        <strong>WebSerial unavailable:</strong> Open this page in Chrome or Edge to link directly with your Alchemy Lab over USB. All palette editing and <code>palette.h</code> export features still work offline.
+      </div>
+
+      <!-- Edge Swatch Positioning Strip -->
+      <section class="panel edge-bar" aria-label="Reference swatch layout">
+        <div class="edge-bar-group">
+          <span class="field-label">Screen Edge</span>
+          <div class="segmented" role="group" aria-label="Swatch screen edge">
+            <button type="button" class="seg-btn" data-dock-choice="left" aria-pressed="true">Left</button>
+            <button type="button" class="seg-btn" data-dock-choice="right" aria-pressed="false">Right</button>
+            <button type="button" class="seg-btn" data-dock-choice="top" aria-pressed="false">Top</button>
+            <button type="button" class="seg-btn" data-dock-choice="bottom" aria-pressed="false">Bottom</button>
+          </div>
+        </div>
+
+        <div class="edge-bar-group edge-size-group">
+          <label class="field-label" for="swatchSizeSlider">Swatch Size</label>
+          <input type="range" id="swatchSizeSlider" class="range-input" min="180" max="620" step="10" value="320">
+          <span class="mono-val" id="swatchSizeVal">320 px</span>
+        </div>
+
+        <div class="edge-bar-group">
+          <label class="toggle-check">
+            <input type="checkbox" id="showHudCheck" checked>
+            <span>Show swatch label</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Target vs Calibrated Comparison -->
+      <section class="compare-grid" aria-label="Target and calibrated color comparison">
+
+        <!-- Target Screen Color Card -->
+        <div class="panel color-card">
+          <div class="card-head">
+            <h2>Target Screen Color</h2>
+            <span class="card-tag">Reference on display</span>
+          </div>
+
+          <div class="swatch-row">
+            <label class="color-well" title="Pick target screen color">
+              <input type="color" id="targetColorPicker" value="#ffffff" aria-label="Target screen color picker">
+              <span class="color-well-preview" id="targetWellPreview"></span>
+            </label>
+
+            <div class="color-fields">
+              <div class="input-row">
+                <label class="sr-only" for="swatchNameInput">Swatch name</label>
+                <input type="text" id="swatchNameInput" class="text-input name-input" value="White" maxlength="32" placeholder="Color name">
+                <code class="cpp-id-pill" id="cppIdPreview">palette::kWhite</code>
+              </div>
+
+              <div class="input-row">
+                <label class="inline-label" for="targetHexInput">Hex</label>
+                <input type="text" id="targetHexInput" class="text-input mono-input" value="#FFFFFF" maxlength="7" spellcheck="false">
+                <span class="rgb-readout" id="targetRgbReadout">255, 255, 255</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Calibrated LED Output Card -->
+        <div class="panel color-card">
+          <div class="card-head">
+            <h2>Calibrated LED Output</h2>
+            <span class="card-tag">Raw WS2812 PWM</span>
+          </div>
+
+          <div class="swatch-row">
+            <div class="color-well readonly-well" title="Raw LED RGB sent to WS2812 (will look different from the physical panel)">
+              <span class="color-well-preview" id="ledWellPreview"></span>
+            </div>
+
+            <div class="color-fields">
+              <div class="input-row">
+                <label class="inline-label" for="ledHexInput">Hex</label>
+                <input type="text" id="ledHexInput" class="text-input mono-input" value="#FFFFFF" maxlength="7" spellcheck="false">
+                <code class="cpp-literal" id="ledCppLiteral">{0xFF, 0xFF, 0xFF}</code>
+                <button type="button" class="btn-ghost btn-xs" id="copyCppBtn" title="Copy C++ RGB literal">Copy</button>
+              </div>
+
+              <div class="input-row action-row">
+                <button type="button" class="btn-ghost btn-xs" id="seedActiveBtn" title="Apply white-point and gamma curve to target color">Auto-Seed from White-Point</button>
+                <button type="button" class="btn-ghost btn-xs" id="matchRawBtn" title="Copy target RGB directly to LED RGB">Reset 1:1</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Channel Sliders + Hardware Mirrors -->
+      <section class="controls-grid">
+
+        <!-- Left Column: K1 / K3 / K5 Channel Controls -->
+        <div class="panel">
+          <div class="card-head">
+            <div>
+              <h2>LED Channel Tuning</h2>
+              <p class="card-hint">Synced with <strong>K1 / K3 / K5</strong> (<strong>K6</strong> fine-trims last knob, <strong>B2</strong> toggles mode)</p>
+            </div>
+            <div class="segmented" role="group" aria-label="Color adjustment mode">
+              <button type="button" class="seg-btn" id="modeRgbBtn" aria-pressed="true">RGB</button>
+              <button type="button" class="seg-btn" id="modeHsvBtn" aria-pressed="false">HSV</button>
+            </div>
+          </div>
+
+          <div class="channel-list" id="channelList">
+            <!-- Channel 0 (K1: R or H) -->
+            <div class="channel-row" data-ch="0">
+              <div class="channel-meta">
+                <span class="knob-badge">K1</span>
+                <label for="chSlider0" id="chLabel0">Red</label>
+              </div>
+              <input type="range" id="chSlider0" class="range-input ch-slider" min="0" max="255" step="1" value="255">
+              <div class="nudge-group">
+                <button type="button" class="nudge-btn" data-ch="0" data-delta="-5">-5</button>
+                <button type="button" class="nudge-btn" data-ch="0" data-delta="-1">-1</button>
+                <input type="number" id="chNum0" class="num-input" min="0" max="255" value="255" aria-label="Channel 1 numeric value">
+                <button type="button" class="nudge-btn" data-ch="0" data-delta="1">+1</button>
+                <button type="button" class="nudge-btn" data-ch="0" data-delta="5">+5</button>
+              </div>
+            </div>
+
+            <!-- Channel 1 (K3: G or S) -->
+            <div class="channel-row" data-ch="1">
+              <div class="channel-meta">
+                <span class="knob-badge">K3</span>
+                <label for="chSlider1" id="chLabel1">Green</label>
+              </div>
+              <input type="range" id="chSlider1" class="range-input ch-slider" min="0" max="255" step="1" value="255">
+              <div class="nudge-group">
+                <button type="button" class="nudge-btn" data-ch="1" data-delta="-5">-5</button>
+                <button type="button" class="nudge-btn" data-ch="1" data-delta="-1">-1</button>
+                <input type="number" id="chNum1" class="num-input" min="0" max="255" value="255" aria-label="Channel 2 numeric value">
+                <button type="button" class="nudge-btn" data-ch="1" data-delta="1">+1</button>
+                <button type="button" class="nudge-btn" data-ch="1" data-delta="5">+5</button>
+              </div>
+            </div>
+
+            <!-- Channel 2 (K5: B or V) -->
+            <div class="channel-row" data-ch="2">
+              <div class="channel-meta">
+                <span class="knob-badge">K5</span>
+                <label for="chSlider2" id="chLabel2">Blue</label>
+              </div>
+              <input type="range" id="chSlider2" class="range-input ch-slider" min="0" max="255" step="1" value="255">
+              <div class="nudge-group">
+                <button type="button" class="nudge-btn" data-ch="2" data-delta="-5">-5</button>
+                <button type="button" class="nudge-btn" data-ch="2" data-delta="-1">-1</button>
+                <input type="number" id="chNum2" class="num-input" min="0" max="255" value="255" aria-label="Channel 3 numeric value">
+                <button type="button" class="nudge-btn" data-ch="2" data-delta="1">+1</button>
+                <button type="button" class="nudge-btn" data-ch="2" data-delta="5">+5</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="delta-strip" id="deltaStrip">
+            <span>Target → LED Δ:</span>
+            <code id="deltaReadout">ΔR 0 · ΔG 0 · ΔB 0</code>
+            <span class="delta-wp">White-Point: <code id="wpInlineReadout">#FFFFFF (γ 2.2)</code></span>
+          </div>
+        </div>
+
+        <!-- Right Column: K2 Brightness, K4 Dim-Test, B3 Preview Mode -->
+        <div class="panel">
+          <div class="card-head">
+            <div>
+              <h2>Panel Output &amp; Preview</h2>
+              <p class="card-hint">Synced with <strong>K2</strong>, <strong>K4</strong>, and <strong>B3</strong></p>
+            </div>
+          </div>
+
+          <div class="param-stack">
+            <!-- K2 Brightness -->
+            <div class="param-block">
+              <div class="param-top">
+                <div class="channel-meta">
+                  <span class="knob-badge">K2</span>
+                  <label for="brightnessSlider">Global Brightness</label>
+                </div>
+                <div class="quick-pills">
+                  <button type="button" class="pill-btn" data-bright="0.30">30%</button>
+                  <button type="button" class="pill-btn" data-bright="0.50">50%</button>
+                  <button type="button" class="pill-btn" data-bright="1.00">100%</button>
+                  <span class="mono-val" id="brightnessVal">0.30</span>
+                </div>
+              </div>
+              <input type="range" id="brightnessSlider" class="range-input" min="0.05" max="1.00" step="0.01" value="0.30">
+            </div>
+
+            <!-- K4 Dim-Test -->
+            <div class="param-block">
+              <div class="param-top">
+                <div class="channel-meta">
+                  <span class="knob-badge">K4</span>
+                  <label for="dimTestSlider">Dim-Test Scalar</label>
+                </div>
+                <div class="quick-pills">
+                  <button type="button" class="pill-btn" data-dim="0.15">15%</button>
+                  <button type="button" class="pill-btn" data-dim="0.40">40%</button>
+                  <button type="button" class="pill-btn" data-dim="1.00">100%</button>
+                  <span class="mono-val" id="dimTestVal">100%</span>
+                </div>
+              </div>
+              <input type="range" id="dimTestSlider" class="range-input" min="0.05" max="1.00" step="0.01" value="1.00">
+            </div>
+
+            <!-- B3 Preview Mode -->
+            <div class="param-block">
+              <div class="param-top">
+                <div class="channel-meta">
+                  <span class="knob-badge btn-badge">B3</span>
+                  <span>LED Preview Mode</span>
+                </div>
+              </div>
+              <div class="segmented segmented-full" role="group" aria-label="Module LED preview mode">
+                <button type="button" class="seg-btn" data-preview="0" aria-pressed="true">1 · Full Match</button>
+                <button type="button" class="seg-btn" data-preview="1" aria-pressed="false">2 · Meters &amp; Dim</button>
+                <button type="button" class="seg-btn" data-preview="2" aria-pressed="false">3 · Harmony (6)</button>
+              </div>
+              <p class="mode-desc" id="previewModeDesc">
+                All 6 rings and button LEDs glow solid with the active calibrated color (zero stray color contamination).
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Palette Manager -->
+      <section class="panel palette-section" aria-label="Palette swatches">
+        <div class="card-head">
+          <div>
+            <h2>Palette <span class="count-badge" id="paletteCountBadge">8 / 32</span></h2>
+            <p class="card-hint">Click a swatch or press <strong>B1</strong> on the module (hold B1 for previous; <kbd>[</kbd>/<kbd>]</kbd> in browser)</p>
+          </div>
+
+          <div class="palette-toolbar">
+            <button type="button" class="btn-ghost btn-sm" id="pullModuleBtn" hidden title="Pull current LED RGBs from connected module">Pull from Module</button>
+            <button type="button" class="btn-ghost btn-sm" id="moveLeftBtn" title="Move active swatch left">← Move</button>
+            <button type="button" class="btn-ghost btn-sm" id="moveRightBtn" title="Move active swatch right">Move →</button>
+            <button type="button" class="btn-ghost btn-sm" id="dupSwatchBtn">Duplicate</button>
+            <button type="button" class="btn-ghost btn-sm btn-danger" id="delSwatchBtn">Delete</button>
+            <button type="button" class="btn-primary btn-sm" id="addSwatchBtn">+ Add Color</button>
+          </div>
+        </div>
+
+        <div class="palette-grid" id="paletteGrid" role="listbox" aria-label="Palette colors"></div>
+
+        <div class="palette-footer">
+          <details class="hw-ref">
+            <summary>Hardware controls &amp; keyboard shortcuts</summary>
+            <div class="hw-ref-grid">
+              <div><strong>K1 / K3 / K5</strong> — R / G / B (or H / S / V) with classic pot-catch</div>
+              <div><strong>K2</strong> — Global LedPanel brightness (0.05 – 1.00)</div>
+              <div><strong>K4</strong> — Dim-test preview scalar (check hue shift on fades)</div>
+              <div><strong>K6</strong> — Fine trim (±16 RGB / ±0.06 HSV on last-moved K1/K3/K5)</div>
+              <div><strong>B1</strong> — Tap: Next color · Hold (0.45s): Previous color</div>
+              <div><strong>B2</strong> — Toggle RGB ↔ HSV mode</div>
+              <div><strong>B3</strong> — Cycle Match / Meters &amp; Dim / Palette Harmony</div>
+              <div><strong>Browser Keys</strong> — <kbd>[</kbd> <kbd>]</kbd> switch · <kbd>F</kbd> Lights-Out · <kbd>H</kbd> RGB/HSV · <kbd>M</kbd> Preview mode</div>
+            </div>
+          </details>
+
+          <div class="footer-right-actions">
+            <button type="button" class="btn-ghost btn-xs" id="rebootDfuBtn" hidden title="Reboot module into DFU bootloader for flashing">Reboot to DFU</button>
+            <button type="button" class="btn-ghost btn-xs" id="resetStarterBtn">Reset Starter Palette</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ── Dialog: White-Point & Gamma Calibration ──────────────────────── -->
+  <dialog id="whitePointDialog" closedby="any" aria-labelledby="wpDialogTitle">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h2 id="wpDialogTitle">Panel White-Point &amp; Gamma Profile</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-dialog>Close</button>
+      </div>
+
+      <p class="dialog-lead">
+        FR4 PCB shine-through and WS2812 linear PWM tint colors compared to sRGB displays.
+        Calibrate one neutral white swatch to auto-predict starting LED values for new colors using
+        <code>led = whitePoint × (target / 255)<sup>γ</sup></code>.
+      </p>
+
+      <div class="wp-capture-box">
+        <div>
+          <strong>Step 1:</strong> Match a pure <code>#FFFFFF</code> swatch on your Alchemy Lab, then capture its LED RGB as your panel white-point.
+        </div>
+        <div class="wp-capture-actions">
+          <button type="button" class="btn-primary btn-sm" id="wpCaptureActiveBtn">Use Active Swatch LED as White-Point</button>
+          <button type="button" class="btn-ghost btn-sm" id="wpResetBtn">Reset Neutral (#FFFFFF)</button>
+        </div>
+      </div>
+
+      <div class="wp-sliders">
+        <div class="wp-row">
+          <label for="wpR">White R</label>
+          <input type="range" id="wpR" class="range-input" min="32" max="255" step="1" value="255">
+          <span class="mono-val" id="wpRVal">255</span>
+        </div>
+        <div class="wp-row">
+          <label for="wpG">White G</label>
+          <input type="range" id="wpG" class="range-input" min="32" max="255" step="1" value="255">
+          <span class="mono-val" id="wpGVal">255</span>
+        </div>
+        <div class="wp-row">
+          <label for="wpB">White B</label>
+          <input type="range" id="wpB" class="range-input" min="32" max="255" step="1" value="255">
+          <span class="mono-val" id="wpBVal">255</span>
+        </div>
+        <div class="wp-row">
+          <label for="wpGamma">PWM Gamma (γ)</label>
+          <input type="range" id="wpGamma" class="range-input" min="1.0" max="3.2" step="0.05" value="2.2">
+          <span class="mono-val" id="wpGammaVal">2.20</span>
+        </div>
+      </div>
+
+      <label class="toggle-check">
+        <input type="checkbox" id="autoSeedCheck" checked>
+        <span>Auto-seed LED RGB from white-point when adding new colors or picking a new target color</span>
+      </label>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn-ghost" id="reseedAllBtn">Re-seed Entire Palette</button>
+        <button type="button" class="btn-primary" data-close-dialog>Done</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ── Dialog: Export palette.h ─────────────────────────────────────── -->
+  <dialog id="exportDialog" closedby="any" aria-labelledby="exportDialogTitle">
+    <div class="dialog-shell dialog-wide">
+      <div class="dialog-head">
+        <h2 id="exportDialogTitle">Export C++ Header (<code>palette.h</code>)</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-dialog>Close</button>
+      </div>
+
+      <div class="export-options">
+        <label class="inline-field">
+          <span>C++ Namespace</span>
+          <input type="text" id="namespaceInput" class="text-input mono-input" value="palette" maxlength="32">
+        </label>
+        <span class="export-note">Includes <code>// @swatch</code> metadata so you can re-import this exact file later.</span>
+      </div>
+
+      <pre class="code-preview"><code id="exportCodePreview"></code></pre>
+
+      <div class="dialog-foot">
+        <span class="copy-toast" id="exportToast" role="status" aria-live="polite"></span>
+        <button type="button" class="btn-ghost" id="copyHeaderBtn">Copy to Clipboard</button>
+        <button type="button" class="btn-primary" id="downloadHeaderBtn">Download palette.h</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ── Dialog: Import Palette ───────────────────────────────────────── -->
+  <dialog id="importDialog" closedby="any" aria-labelledby="importDialogTitle">
+    <div class="dialog-shell dialog-wide">
+      <div class="dialog-head">
+        <h2 id="importDialogTitle">Import Palette</h2>
+        <button type="button" class="btn-ghost btn-sm" data-close-dialog>Close</button>
+      </div>
+
+      <p class="dialog-lead">
+        Drop or paste a previously exported <code>palette.h</code> (lossless round-trip), any C++ header containing
+        <code>{0xRR, 0xGG, 0xBB}</code> triplets, a Coolors URL, or a list of <code>#RRGGBB</code> hex codes.
+      </p>
+
+      <div class="import-file-row">
+        <input type="file" id="importFileInput" accept=".h,.hpp,.c,.cpp,.txt,.css">
+      </div>
+
+      <textarea id="importTextarea" class="code-textarea" rows="10" spellcheck="false" placeholder="Paste palette.h contents, stereo_eq_palette.h, or #00C8FF #FF6000 #A855F7..."></textarea>
+
+      <div class="import-status" id="importStatus" role="status" aria-live="polite"></div>
+
+      <div class="dialog-foot">
+        <button type="button" class="btn-ghost" data-close-dialog>Cancel</button>
+        <button type="button" class="btn-primary" id="confirmImportBtn">Import Palette</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast notification -->
+  <div class="toast" id="appToast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
