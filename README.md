@@ -7,6 +7,8 @@ RGB values that look right on an sRGB monitor rarely match the physical Alchemy 
 ## What's Inside
 
 ```text
+├── .github/workflows/
+│   └── pages.yml            GitHub Pages deployment workflow for `web/`
 ├── Makefile                 Daisy/Alchemy build + `make web` server
 ├── src/
 │   ├── cal_state.h          112-byte HostLink-serializable calibration state
@@ -55,6 +57,16 @@ make web
 ```
 
 Open **http://localhost:8000**, click **Connect Module**, and hold the Alchemy Lab right up against the colored swatch at the edge of your display.
+
+### Deploying the Web App to GitHub Pages
+
+This repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml) to publish `web/` automatically over HTTPS (which satisfies WebSerial's secure-context requirement):
+
+1. Push the repository to GitHub (`main` branch).
+2. Open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**.
+3. If needed, trigger the first run manually from **Actions → Deploy Web App to GitHub Pages → Run workflow**.
+
+Once deployed, open `https://<your-username>.github.io/<your-repo>/` in Chrome or Edge to connect directly over USB-C without running a local server.
 
 ## Hardware Controls
 
