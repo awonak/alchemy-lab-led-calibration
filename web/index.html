@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="hermetic">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caudex:ital,wght@0,400;0,700;1,400;1,700&display=swap">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=2">
 </head>
 <body data-dock="left">
   <div class="app-shell" id="appShell">
@@ -70,6 +70,16 @@
           </div>
 
           <button type="button" class="btn-primary" id="connectBtn">Connect Module</button>
+          <button type="button" class="btn-ghost btn-icon" id="themeBtn" aria-label="Switch theme (current: Hermetic Modular)" title="Theme: Hermetic Modular — click for Default Studio">
+            <svg class="icon-hermetic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+              <path d="M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z"/>
+              <circle cx="12" cy="12" r="2"/>
+            </svg>
+            <svg class="icon-studio" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor" stroke="none"/>
+            </svg>
+          </button>
           <button type="button" class="btn-ghost" id="lightsOutBtn" title="Dim surrounding UI (F)">Lights-Out</button>
           <button type="button" class="btn-ghost" id="whitePointBtn" title="Calibrate white-point & gamma">White-Point</button>
           <button type="button" class="btn-ghost" id="importBtn">Import</button>
@@ -467,6 +477,6 @@
   <!-- Toast notification -->
   <div class="toast" id="appToast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </body>
 </html>

@@ -59,6 +59,7 @@ function cloneStarter() {
 function loadState() {
   const defaults = {
     namespace: 'palette',
+    theme: 'hermetic',    // 'hermetic' | 'studio'
     dock: 'left',
     swatchSize: 320,
     showHud: true,
@@ -96,6 +97,7 @@ function loadState() {
     return {
       ...defaults,
       namespace: toCppIdentifier(saved.namespace || 'palette'),
+      theme: saved.theme === 'studio' ? 'studio' : 'hermetic',
       dock: ['left', 'right', 'top', 'bottom'].includes(saved.dock) ? saved.dock : 'left',
       swatchSize: clamp(saved.swatchSize ?? 320, 180, 620),
       showHud: saved.showHud !== false,
@@ -126,6 +128,7 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       namespace: state.namespace,
+      theme: state.theme,
       dock: state.dock,
       swatchSize: state.swatchSize,
       showHud: state.showHud,
@@ -171,6 +174,7 @@ const els = {
   connPill: $('connPill'),
   connLabel: $('connLabel'),
   connectBtn: $('connectBtn'),
+  themeBtn: $('themeBtn'),
   serialNotice: $('serialNotice'),
   lightsOutBtn: $('lightsOutBtn'),
   whitePointBtn: $('whitePointBtn'),
@@ -437,6 +441,13 @@ async function pullFromModule() {
 
 function renderLayout() {
   document.body.dataset.dock = state.dock;
+  document.documentElement.dataset.theme = state.theme;
+  const isHermetic = state.theme === 'hermetic';
+  const label = isHermetic
+    ? 'Theme: Hermetic Modular — click for Default Studio'
+    : 'Theme: Default Studio — click for Hermetic Modular';
+  els.themeBtn.title = label;
+  els.themeBtn.setAttribute('aria-label', label);
   document.documentElement.style.setProperty('--swatch-size', `${state.swatchSize}px`);
 
   document.querySelectorAll('[data-dock-choice]').forEach((btn) => {
@@ -760,6 +771,14 @@ els.rebootDfuBtn.addEventListener('click', async () => {
   } catch (err) {
     showToast(`DFU reboot failed: ${err.message}`);
   }
+});
+
+// Theme toggle (Hermetic Modular ↔ Default Studio)
+els.themeBtn.addEventListener('click', () => {
+  state.theme = state.theme === 'hermetic' ? 'studio' : 'hermetic';
+  saveState();
+  renderLayout();
+  showToast(state.theme === 'hermetic' ? 'Theme: Hermetic Modular' : 'Theme: Default Studio');
 });
 
 // Lights-Out focus mode
