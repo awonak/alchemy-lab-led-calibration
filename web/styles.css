@@ -947,23 +947,16 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
+  min-width: 34px;
   height: 34px;
-  padding: 0;
+  padding: 0 9px;
   letter-spacing: 0;
 }
 
 .btn-icon svg {
   display: block;
-}
-
-:root[data-theme="hermetic"] .btn-icon .icon-studio,
-:root:not([data-theme="studio"]) .btn-icon .icon-studio {
-  display: none;
-}
-
-:root[data-theme="studio"] .btn-icon .icon-hermetic {
-  display: none;
+  height: 15px;
+  width: auto;
 }
 
 button:focus-visible {
@@ -1415,7 +1408,7 @@ dialog:has(.dialog-wide) {
 }
 
 /* ==========================================================================
- * Alternate Theme: Original Default Studio (`:root[data-theme="studio"]`)
+ * Default Theme: Default Studio (`:root[data-theme="studio"]`)
  *
  * Neutral matte slate-dark surfaces, system sans-serif typography, soft
  * rounded radii, and cool off-white/blue accents.

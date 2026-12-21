@@ -59,7 +59,7 @@ function cloneStarter() {
 function loadState() {
   const defaults = {
     namespace: 'palette',
-    theme: 'hermetic',    // 'hermetic' | 'studio'
+    theme: 'studio',      // 'studio' | 'hermetic'
     dock: 'left',
     swatchSize: 320,
     showHud: true,
@@ -97,7 +97,7 @@ function loadState() {
     return {
       ...defaults,
       namespace: toCppIdentifier(saved.namespace || 'palette'),
-      theme: saved.theme === 'studio' ? 'studio' : 'hermetic',
+      theme: saved.theme === 'hermetic' ? 'hermetic' : 'studio',
       dock: ['left', 'right', 'top', 'bottom'].includes(saved.dock) ? saved.dock : 'left',
       swatchSize: clamp(saved.swatchSize ?? 320, 180, 620),
       showHud: saved.showHud !== false,
@@ -448,6 +448,8 @@ function renderLayout() {
     : 'Theme: Default Studio — click for Hermetic Modular';
   els.themeBtn.title = label;
   els.themeBtn.setAttribute('aria-label', label);
+  els.themeBtn.setAttribute('aria-pressed', String(isHermetic));
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isHermetic ? '#0a0a0a' : '#0b0c0e');
   document.documentElement.style.setProperty('--swatch-size', `${state.swatchSize}px`);
 
   document.querySelectorAll('[data-dock-choice]').forEach((btn) => {
